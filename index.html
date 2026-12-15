@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070b1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Gasto Diário</title>
+<style>
+:root{
+  --bg:#070b1c; --ink:#eef4ff; --mute:rgba(238,244,255,.62);
+  --c1:#22d3ee; --c2:#8b5cf6; --c3:#f472b6; --ok:#34d399; --bad:#fb7185;
+  --glass:rgba(255,255,255,.07); --line:rgba(255,255,255,.16);
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{
+  min-height:100dvh;background:var(--bg);color:var(--ink);
+  font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  overflow-x:hidden;
+}
+
+/* ---------- fundo líquido ---------- */
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;animation:float 18s ease-in-out infinite alternate}
+.b1{width:380px;height:380px;background:var(--c2);top:-120px;left:-100px}
+.b2{width:320px;height:320px;background:var(--c1);bottom:-80px;right:-120px;animation-delay:-6s}
+.b3{width:260px;height:260px;background:var(--c3);top:40%;left:55%;animation-delay:-11s;opacity:.35}
+@keyframes float{to{transform:translate(60px,-80px) scale(1.15)}}
+.bubble{
+  position:absolute;bottom:-60px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.35);
+  background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.5),rgba(255,255,255,.04) 60%);
+  animation:rise linear infinite;
+}
+@keyframes rise{to{transform:translate(30px,-120vh)}}
+
+/* ---------- layout ---------- */
+.wrap{
+  max-width:480px;margin:0 auto;display:grid;gap:16px;
+  padding:calc(env(safe-area-inset-top) + 22px) 16px calc(env(safe-area-inset-bottom) + 60px);
+}
+.card{
+  position:relative;background:var(--glass);border:1px solid var(--line);border-radius:30px;padding:18px;
+  backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.35),inset 0 -18px 30px rgba(255,255,255,.03),0 24px 50px -20px rgba(0,0,0,.6);
+}
+.card::before{
+  content:"";position:absolute;top:8px;left:24px;width:42%;height:10px;border-radius:50%;
+  background:linear-gradient(90deg,rgba(255,255,255,.55),transparent);filter:blur(2px);opacity:.45;pointer-events:none;
+}
+h1{font-size:26px;letter-spacing:-.02em}
+h2{font-size:13px;margin-bottom:12px;color:var(--mute);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px}
+.pill{
+  padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;
+  background:rgba(255,255,255,.09);border:1px solid var(--line);
+}
+
+/* ---------- orbe líquido ---------- */
+.orb-wrap{display:grid;place-items:center;padding:8px 0 2px}
+.orb{
+  --fill:50;width:min(74vw,270px);aspect-ratio:1;border-radius:50%;position:relative;overflow:hidden;isolation:isolate;
+  border:1.5px solid rgba(255,255,255,.35);background:rgba(255,255,255,.05);
+  box-shadow:inset 0 0 50px rgba(255,255,255,.18),inset 0 -20px 40px rgba(34,211,238,.15),0 0 70px rgba(34,211,238,.28);
+}
+.wave{
+  position:absolute;left:-50%;width:200%;height:200%;border-radius:42%;
+  top:calc((100 - var(--fill)) * 1%);
+  transition:top 1.2s cubic-bezier(.2,.8,.2,1);animation:spin 11s linear infinite;
+}
+.w1{background:linear-gradient(180deg,rgba(34,211,238,.78),rgba(139,92,246,.8))}
+.w2{background:linear-gradient(180deg,rgba(244,114,182,.5),rgba(34,211,238,.35));animation-duration:17s;animation-direction:reverse;border-radius:40%}
+.orb.over .w1{background:linear-gradient(180deg,rgba(251,113,133,.85),rgba(244,114,182,.75))}
+@keyframes spin{to{transform:rotate(360deg)}}
+.orb::after{
+  content:"";position:absolute;top:8%;left:14%;width:34%;height:16%;border-radius:50%;z-index:3;
+  background:linear-gradient(rgba(255,255,255,.7),rgba(255,255,255,0));transform:rotate(-30deg);filter:blur(1px);
+}
+.orb-txt{position:absolute;inset:0;display:grid;place-content:center;text-align:center;z-index:2;text-shadow:0 2px 14px rgba(0,0,30,.55)}
+.orb-txt small{font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.9}
+.orb-txt b{font-size:clamp(40px,13vw,58px);font-weight:800;letter-spacing:-.02em;line-height:1.05}
+.orb-txt b i{font-style:normal;font-size:.42em;opacity:.8}
+.orb-txt span{font-size:13px;opacity:.9}
+
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.stat{padding:12px 6px;border-radius:22px;background:rgba(255,255,255,.07);border:1px solid var(--line);text-align:center}
+.stat b{display:block;font-size:15px}
+.stat small{font-size:11px;color:var(--mute)}
+.note{margin-top:12px;font-size:13px;color:var(--mute);text-align:center;line-height:1.4}
+
+/* ---------- formulários ---------- */
+form{display:grid;gap:12px}
+.row{display:flex;gap:10px}
+.row>*{min-width:0}
+input{
+  width:100%;padding:14px 16px;border-radius:20px;border:1px solid var(--line);
+  background:rgba(255,255,255,.08);color:var(--ink);font:inherit;font-size:16px;outline:none;
+}
+input:focus{border-color:var(--c1);box-shadow:0 0 0 4px rgba(34,211,238,.2)}
+input::placeholder{color:var(--mute)}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--c2)}
+.seg{display:flex;gap:6px;padding:5px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid var(--line)}
+.seg button{flex:1;padding:10px 6px;border-radius:999px;border:0;background:transparent;color:var(--mute);font:inherit;font-size:13px;font-weight:600}
+.seg button.on{background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff;box-shadow:0 6px 18px -6px var(--c2)}
+.btn{
+  width:100%;padding:16px;border:0;border-radius:999px;font:inherit;font-weight:700;font-size:16px;color:#fff;
+  background:linear-gradient(135deg,var(--c1),var(--c2) 60%,var(--c3));
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.4),0 14px 30px -10px var(--c2);transition:transform .15s;
+}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:rgba(255,255,255,.08);box-shadow:none;border:1px solid var(--line);color:var(--ink)}
+.btn.danger{background:rgba(251,113,133,.15);border:1px solid rgba(251,113,133,.4);box-shadow:none;color:#ffd0d8}
+.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+label.f{display:grid;gap:6px;font-size:12px;color:var(--mute);font-weight:600}
+label.chk{display:flex;align-items:center;gap:12px;font-size:15px}
+
+details summary{list-style:none;cursor:pointer;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"+";width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1)}
+details[open] summary::after{content:"–"}
+details>form,details>div{margin-top:14px}
+
+/* ---------- listas ---------- */
+.item{display:flex;align-items:center;gap:12px;padding:11px 2px;border-bottom:1px solid rgba(255,255,255,.08)}
+.item:last-child{border-bottom:0}
+.dot{
+  width:38px;height:38px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:16px;
+  background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.55),rgba(255,255,255,.08));
+}
+.t{flex:1;min-width:0}
+.t b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t small{color:var(--mute);font-size:12px}
+.v{font-weight:700;white-space:nowrap}
+.v.in{color:var(--ok)}
+.x{border:0;background:rgba(255,255,255,.08);color:var(--mute);width:30px;height:30px;border-radius:50%;font-size:16px;flex:none}
+.empty{color:var(--mute);font-size:14px;text-align:center;padding:10px 0}
+.sub{margin:16px 0 4px;font-size:12px;color:var(--mute);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+
+/* ---------- gráficos ---------- */
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{fill:rgba(238,244,255,.6);font-size:10px;font-family:inherit}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--mute)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+
+.toast{
+  position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translate(-50%,40px);opacity:0;
+  padding:12px 20px;border-radius:999px;background:rgba(20,26,60,.85);border:1px solid var(--line);
+  backdrop-filter:blur(14px);font-weight:600;font-size:14px;transition:.3s;pointer-events:none;z-index:10;
+}
+.toast.show{transform:translate(-50%,0);opacity:1}
+</style>
+</head>
+<body>
+<div class="bg" id="bg">
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+</div>
+
+<main class="wrap">
+  <div class="head">
+    <h1>Gasto Diário</h1>
+    <div class="pill" id="cycleLabel">—</div>
+  </div>
+
+  <!-- HERO -->
+  <section class="card">
+    <div class="orb-wrap">
+      <div class="orb" id="orb">
+        <div class="wave w2"></div>
+        <div class="wave w1"></div>
+        <div class="orb-txt">
+          <small id="heroLabel">pode gastar por dia</small>
+          <b id="heroValue">R$ 0<i>,00</i></b>
+          <span id="heroSub">—</span>
+        </div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="stWeek">—</b><small>por semana</small></div>
+      <div class="stat"><b id="stLeft">—</b><small>sobra no ciclo</small></div>
+      <div class="stat"><b id="stDays">—</b><small>dias restantes</small></div>
+    </div>
+    <p class="note" id="heroNote"></p>
+  </section>
+
+  <!-- LANÇAR GASTO -->
+  <section class="card">
+    <h2>Lançar gasto</h2>
+    <form id="fExp" autocomplete="off">
+      <div class="row">
+        <input id="expV" inputmode="decimal" placeholder="Valor (ex: 32,50)" aria-label="Valor do gasto">
+        <input id="expD" placeholder="Descrição (opcional)" aria-label="Descrição">
+      </div>
+      <div class="seg" id="expM" role="group" aria-label="Forma de pagamento">
+        <button type="button" data-m="cartao" class="on">💳 Cartão</button>
+        <button type="button" data-m="pix">⚡ Pix/Débito</button>
+        <button type="button" data-m="dinheiro">💵 Dinheiro</button>
+      </div>
+      <label class="f">Data<input type="date" id="expDate"></label>
+      <button class="btn" type="submit">Lançar gasto</button>
+    </form>
+  </section>
+
+  <!-- GRÁFICOS -->
+  <section class="card">
+    <h2>Saldo ao longo do ciclo</h2>
+    <div id="chartLine"></div>
+    <div class="legend">
+      <span><i style="background:var(--c1)"></i>Saldo real</span>
+      <span><i style="background:var(--c3)"></i>Projeção até zerar</span>
+    </div>
+    <div class="sub">Gasto por dia</div>
+    <div id="chartBar"></div>
+    <div class="legend">
+      <span><i style="background:var(--c2)"></i>Dentro do limite</span>
+      <span><i style="background:var(--bad)"></i>Acima do limite</span>
+    </div>
+  </section>
+
+  <!-- LISTAS -->
+  <section class="card">
+    <h2>Entradas do ciclo</h2>
+    <div id="listIn"></div>
+    <details style="margin-top:12px">
+      <summary>Adicionar entrada</summary>
+      <form id="fIn" autocomplete="off">
+        <div class="row">
+          <input id="inV" inputmode="decimal" placeholder="Valor" aria-label="Valor da entrada">
+          <input id="inD" placeholder="Descrição (ex: salário)" aria-label="Descrição">
+        </div>
+        <label class="f">Data<input type="date" id="inDate"></label>
+        <button class="btn ghost" type="submit">Adicionar entrada</button>
+      </form>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>Gastos do ciclo</h2>
+    <div id="listEx"></div>
+  </section>
+
+  <!-- CONFIG -->
+  <section class="card">
+    <details>
+      <summary>Configurações</summary>
+      <div style="display:grid;gap:14px">
+        <label class="f">Dia em que o ciclo fecha (recebimento principal)
+          <input type="number" id="cfPay" min="1" max="31" inputmode="numeric">
+        </label>
+        <label class="chk"><input type="checkbox" id="cfAdvOn"> Somar adiantamento automaticamente</label>
+        <div class="row">
+          <label class="f" style="flex:1">Dia do adiantamento<input type="number" id="cfAdvDay" min="1" max="31" inputmode="numeric"></label>
+          <label class="f" style="flex:1">Valor<input id="cfAdvAmt" inputmode="decimal" placeholder="0,00"></label>
+        </div>
+        <button class="btn danger" id="btnReset" type="button">Apagar todos os dados</button>
+      </div>
+    </details>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =====================================================
+   GASTO DIÁRIO — lógica
+   Fórmula central: (entradas − gastos) ÷ dias até o próximo recebimento
+   Tudo roda no navegador; os dados ficam no localStorage.
+   ===================================================== */
+const KEY = 'gasto-diario-v1';
+const $ = s => document.querySelector(s);
+
+/* ---------- utilidades ---------- */
+const pad = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const diffDays = (a, b) => Math.round((b - a) / 864e5);
+const clampDay = (y, m, d) => new Date(y, m, Math.min(d, new Date(y, m + 1, 0).getDate()), 12);
+const brl = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const short = d => d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '');
+const dm = s => { const [, m, d] = s.split('-'); return `${d}/${m}`; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
+function parseMoney(s) {
+  s = String(s || '').replace(/[R$\s]/g, '');
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  const n = parseFloat(s);
+  return isFinite(n) ? n : NaN;
+}
+
+/* ---------- estado ---------- */
+const defaults = () => ({
+  cfg: { payDay: 5, advOn: true, advDay: 20, advAmount: 0 },
+  entries: [],   // { id, value, desc, date }
+  expenses: []   // { id, value, desc, method, date }
+});
+let state = defaults();
+try {
+  const raw = localStorage.getItem(KEY);
+  if (raw) { const s = JSON.parse(raw); state = { ...defaults(), ...s, cfg: { ...defaults().cfg, ...(s.cfg || {}) } }; }
+} catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+
+/* ---------- ciclo: do último dia de recebimento até o próximo ---------- */
+function getCycle(today) {
+  const y = today.getFullYear(), m = today.getMonth(), pd = state.cfg.payDay;
+  let start = clampDay(y, m, pd);
+  if (start > today) start = clampDay(y, m - 1, pd);
+  const end = clampDay(start.getFullYear(), start.getMonth() + 1, pd);
+  return { start, end };
+}
+
+/* ---------- motor de cálculo (puro) ---------- */
+function compute() {
+  const today = new Date(); today.setHours(12, 0, 0, 0);
+  const { start, end } = getCycle(today);
+  const s = iso(start), e = iso(end), t = iso(today);
+  const inCycle = x => x.date >= s && x.date < e;
+
+  // entradas manuais + adiantamento automático (só conta quando o dia chega)
+  const entries = state.entries.filter(inCycle).map(x => ({ ...x }));
+  let advUpcoming = null;
+  const c = state.cfg;
+  if (c.advOn && c.advAmount > 0) {
+    const cands = [clampDay(start.getFullYear(), start.getMonth(), c.advDay),
+                   clampDay(start.getFullYear(), start.getMonth() + 1, c.advDay)];
+    const advDate = cands.find(d => iso(d) >= s && iso(d) < e);
+    if (advDate) {
+      if (iso(advDate) <= t) entries.push({ id: 'auto-adv', value: c.advAmount, desc: 'Adiantamento (automático)', date: iso(advDate), auto: true });
+      else advUpcoming = { date: advDate, value: c.advAmount, days: diffDays(today, advDate) };
+    }
+  }
+  const expenses = state.expenses.filter(inCycle);
+
+  const counted = x => x.date <= t;
+  const incBy = {}, spBy = {};
+  entries.filter(counted).forEach(x => incBy[x.date] = (incBy[x.date] || 0) + x.value);
+  expenses.filter(counted).forEach(x => spBy[x.date] = (spBy[x.date] || 0) + x.value);
+
+  const totalDays = diffDays(start, end);
+  const elapsed = diffDays(start, today);
+  const daysLeft = Math.max(1, diffDays(today, end)); // hoje conta, o dia do recebimento não
+
+  let run = 0, income = 0, spent = 0; const bal = [], daily = [];
+  for (let i = 0; i <= elapsed; i++) {
+    const d = iso(addDays(start, i));
+    income += incBy[d] || 0; spent += spBy[d] || 0;
+    run = income - spent;
+    bal.push(run); daily.push(spBy[d] || 0);
+  }
+  const remaining = run;
+  const perDay = Math.max(0, remaining) / daysLeft;
+
+  return { today, start, end, t, entries, expenses, advUpcoming, totalDays, elapsed, daysLeft,
+           income, spent, remaining, perDay, perWeek: perDay * 7, bal, daily };
+}
+
+/* ---------- gráficos SVG ---------- */
+function lineChart(c) {
+  const W = 340, H = 170, p = { l: 8, r: 8, t: 14, b: 24 };
+  const pw = W - p.l - p.r, ph = H - p.t - p.b, n = c.totalDays;
+  const maxV = Math.max(1, ...c.bal) * 1.12, minV = Math.min(0, ...c.bal);
+  const x = i => p.l + pw * i / n;
+  const y = v => p.t + ph * (1 - (v - minV) / (maxV - minV));
+  const pts = c.bal.map((v, i) => [x(i), y(v)]);
+  const line = pts.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ');
+  const last = pts[pts.length - 1];
+  const area = `${line} L${last[0].toFixed(1)},${y(0).toFixed(1)} L${pts[0][0].toFixed(1)},${y(0).toFixed(1)} Z`;
+  const lastV = c.bal[c.bal.length - 1];
+  const proj = lastV > 0
+    ? `<line x1="${last[0]}" y1="${last[1]}" x2="${x(n)}" y2="${y(0)}" stroke="#f472b6" stroke-width="2.5" stroke-dasharray="2 6" stroke-linecap="round"/>` : '';
+  const showHoje = c.elapsed > n * .12 && c.elapsed < n * .88;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gráfico de saldo ao longo do ciclo">
+    <defs>
+      <linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22d3ee" stop-opacity=".45"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/></linearGradient>
+      <linearGradient id="gLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient>
+    </defs>
+    <line x1="${p.l}" y1="${y(0)}" x2="${W - p.r}" y2="${y(0)}" stroke="rgba(255,255,255,.2)" stroke-dasharray="3 5"/>
+    <path d="${area}" fill="url(#gArea)"/>
+    <path d="${line}" fill="none" stroke="url(#gLine)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+    ${proj}
+    <circle cx="${x(n)}" cy="${y(0)}" r="4" fill="none" stroke="#f472b6" stroke-width="2"/>
+    <circle cx="${last[0]}" cy="${last[1]}" r="9" fill="#22d3ee" opacity=".25"/>
+    <circle cx="${last[0]}" cy="${last[1]}" r="5" fill="#fff"/>
+    <text x="${p.l}" y="${H - 6}">${short(c.start)}</text>
+    ${showHoje ? `<text x="${last[0]}" y="${H - 6}" text-anchor="middle">hoje</text>` : ''}
+    <text x="${W - p.r}" y="${H - 6}" text-anchor="end">${short(c.end)}</text>
+  </svg>`;
+}
+
+function barChart(c) {
+  const W = 340, H = 140, p = { l: 8, r: 8, t: 18, b: 22 };
+  const pw = W - p.l - p.r, ph = H - p.t - p.b, n = c.totalDays;
+  const lim = c.perDay;
+  const maxV = Math.max(1, ...c.daily, lim) * 1.15;
+  const y = v => p.t + ph * (1 - v / maxV);
+  const slot = pw / n, bw = Math.max(3, slot * .66);
+  const bars = c.daily.map((v, i) => {
+    if (v <= 0) return '';
+    const bx = p.l + slot * i + (slot - bw) / 2;
+    const over = lim > 0 ? v > lim : true;
+    return `<rect x="${bx.toFixed(1)}" y="${y(v).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(0) - y(v)).toFixed(1)}" rx="${Math.min(5, bw / 2).toFixed(1)}" fill="${over ? '#fb7185' : 'url(#gBar)'}"/>`;
+  }).join('');
+  const limit = lim > 0 ? `
+    <line x1="${p.l}" y1="${y(lim)}" x2="${W - p.r}" y2="${y(lim)}" stroke="rgba(255,255,255,.55)" stroke-dasharray="4 5"/>
+    <text x="${W - p.r}" y="${y(lim) - 5}" text-anchor="end">limite ${brl(lim)}</text>` : '';
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gasto por dia">
+    <defs><linearGradient id="gBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>
+    <line x1="${p.l}" y1="${y(0)}" x2="${W - p.r}" y2="${y(0)}" stroke="rgba(255,255,255,.2)"/>
+    ${bars}${limit}
+    <text x="${p.l}" y="${H - 6}">${short(c.start)}</text>
+    <text x="${W - p.r}" y="${H - 6}" text-anchor="end">${short(c.end)}</text>
+  </svg>`;
+}
+
+/* ---------- renderização ---------- */
+const METHOD = { cartao: ['💳', 'Cartão'], pix: ['⚡', 'Pix/Débito'], dinheiro: ['💵', 'Dinheiro'] };
+let method = 'cartao';
+
+function render() {
+  const c = compute();
+  const over = c.remaining < 0;
+  const budget = c.income;
+
+  $('#cycleLabel').textContent = `${short(c.start)} → ${short(c.end)}`;
+
+  // orbe
+  const pct = budget > 0 ? Math.min(1, Math.max(0, c.remaining / budget)) * 100 : 0;
+  const orb = $('#orb');
+  orb.style.setProperty('--fill', c.remaining > 0 ? Math.max(8, pct).toFixed(1) : 0);
+  orb.classList.toggle('over', over);
+
+  const whole = Math.floor(c.perDay), cents = Math.round((c.perDay - whole) * 100);
+  $('#heroValue').innerHTML = `R$ ${whole.toLocaleString('pt-BR')}<i>,${pad(cents === 100 ? 99 : cents)}</i>`;
+  $('#heroLabel').textContent = over ? 'acima do limite' : 'pode gastar por dia';
+  $('#heroSub').textContent = over ? `faltam ${brl(-c.remaining)}` : `até ${short(c.end)} · ${c.daysLeft} dia${c.daysLeft > 1 ? 's' : ''}`;
+
+  $('#stWeek').textContent = brl(c.perWeek);
+  $('#stLeft').textContent = brl(c.remaining);
+  $('#stDays').textContent = c.daysLeft;
+
+  let note = '';
+  if (!c.entries.length) note = 'Comece adicionando o dinheiro que você tem para este ciclo (em “Entradas do ciclo”).';
+  else if (c.advUpcoming) note = `💧 Adiantamento de ${brl(c.advUpcoming.value)} cai em ${c.advUpcoming.days} dia${c.advUpcoming.days > 1 ? 's' : ''} (${short(c.advUpcoming.date)}) e ainda não está na conta.`;
+  else if (state.cfg.advOn && state.cfg.advAmount <= 0) note = 'Defina o valor do adiantamento em Configurações para ele ser somado sozinho.';
+  $('#heroNote').textContent = note;
+
+  // gráficos
+  $('#chartLine').innerHTML = lineChart(c);
+  $('#chartBar').innerHTML = barChart(c);
+
+  // listas
+  const ins = [...c.entries].sort((a, b) => b.date.localeCompare(a.date));
+  $('#listIn').innerHTML = ins.length ? ins.map(x => `
+    <div class="item">
+      <div class="dot">${x.auto ? '💧' : '💰'}</div>
+      <div class="t"><b>${esc(x.desc || 'Entrada')}</b><small>${dm(x.date)}${x.date > c.t ? ' · futura (não contada)' : ''}</small></div>
+      <div class="v in">+${brl(x.value)}</div>
+      ${x.auto ? '' : `<button class="x" data-del="in:${x.id}" aria-label="Apagar">×</button>`}
+    </div>`).join('') : '<div class="empty">Nenhuma entrada neste ciclo</div>';
+
+  const exs = [...c.expenses].sort((a, b) => b.date.localeCompare(a.date));
+  $('#listEx').innerHTML = exs.length ? exs.map(x => `
+    <div class="item">
+      <div class="dot">${(METHOD[x.method] || METHOD.cartao)[0]}</div>
+      <div class="t"><b>${esc(x.desc || 'Gasto')}</b><small>${dm(x.date)} · ${(METHOD[x.method] || METHOD.cartao)[1]}</small></div>
+      <div class="v">−${brl(x.value)}</div>
+      <button class="x" data-del="ex:${x.id}" aria-label="Apagar">×</button>
+    </div>`).join('') : '<div class="empty">Nenhum gasto lançado ainda</div>';
+
+  // limites dos campos de data
+  $('#expDate').min = iso(c.start); $('#expDate').max = c.t;
+  $('#inDate').min = iso(c.start);  $('#inDate').max = iso(addDays(c.end, -1));
+}
+
+/* ---------- interações ---------- */
+let toastT;
+function toast(msg) {
+  const el = $('#toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1800);
+}
+const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
+
+$('#expM').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  method = b.dataset.m;
+  [...$('#expM').children].forEach(x => x.classList.toggle('on', x === b));
+});
+
+$('#fExp').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = parseMoney($('#expV').value);
+  if (!(v > 0)) { shake($('#expV')); $('#expV').focus(); return; }
+  state.expenses.push({ id: uid(), value: v, desc: $('#expD').value.trim(), method, date: $('#expDate').value || iso(new Date()) });
+  save(); $('#expV').value = ''; $('#expD').value = ''; $('#expDate').value = '';
+  render(); toast('Gasto lançado ✓');
+});
+
+$('#fIn').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = parseMoney($('#inV').value);
+  if (!(v > 0)) { shake($('#inV')); $('#inV').focus(); return; }
+  state.entries.push({ id: uid(), value: v, desc: $('#inD').value.trim(), date: $('#inDate').value || iso(new Date()) });
+  save(); $('#inV').value = ''; $('#inD').value = ''; $('#inDate').value = '';
+  render(); toast('Entrada adicionada ✓');
+});
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  const [kind, id] = b.dataset.del.split(':');
+  if (kind === 'in') state.entries = state.entries.filter(x => x.id !== id);
+  else state.expenses = state.expenses.filter(x => x.id !== id);
+  save(); render(); toast('Removido');
+});
+
+// configurações
+function loadCfg() {
+  const c = state.cfg;
+  $('#cfPay').value = c.payDay; $('#cfAdvOn').checked = c.advOn;
+  $('#cfAdvDay').value = c.advDay; $('#cfAdvAmt').value = c.advAmount ? String(c.advAmount).replace('.', ',') : '';
+}
+function readCfg() {
+  const num = (el, def) => { const n = parseInt(el.value, 10); return n >= 1 && n <= 31 ? n : def; };
+  state.cfg.payDay = num($('#cfPay'), state.cfg.payDay);
+  state.cfg.advDay = num($('#cfAdvDay'), state.cfg.advDay);
+  state.cfg.advOn = $('#cfAdvOn').checked;
+  const a = parseMoney($('#cfAdvAmt').value); state.cfg.advAmount = a > 0 ? a : 0;
+  save(); render();
+}
+['#cfPay', '#cfAdvOn', '#cfAdvDay', '#cfAdvAmt'].forEach(s => $(s).addEventListener('change', readCfg));
+
+$('#btnReset').addEventListener('click', () => {
+  if (confirm('Apagar todas as entradas, gastos e configurações deste aparelho?')) {
+    state = defaults(); save(); loadCfg(); render(); toast('Tudo limpo');
+  }
+});
+
+// bolhas decorativas
+(function bubbles() {
+  const bg = $('#bg');
+  for (let i = 0; i < 9; i++) {
+    const b = document.createElement('span'); b.className = 'bubble';
+    const s = 10 + Math.random() * 38;
+    b.style.cssText = `width:${s}px;height:${s}px;left:${Math.random() * 100}%;animation-duration:${16 + Math.random() * 22}s;animation-delay:${-Math.random() * 30}s;opacity:${.35 + Math.random() * .4}`;
+    bg.appendChild(b);
+  }
+})();
+
+loadCfg(); render();
+// re-renderiza ao voltar para o app (vira o dia, muda o ciclo)
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+</script>
+</body>
+</html>
